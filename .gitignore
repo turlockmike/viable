@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+.claude/agent-memory-local/
+
+# Build output
+dist/
+build/
