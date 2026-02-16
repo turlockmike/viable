@@ -50,38 +50,59 @@ check_tests_exist() {
 
 # Check 2: Do tests pass?
 check_tests_pass() {
-    cd "$PROJECT_DIR"
+    local found_tests=false
 
-    if [ -f "package.json" ]; then
-        if grep -q '"test"' package.json 2>/dev/null; then
+    # Find all directories with package.json containing a test script
+    while IFS= read -r -d '' pkg; do
+        local pkg_dir
+        pkg_dir="$(dirname "$pkg")"
+        if grep -q '"test"' "$pkg" 2>/dev/null; then
+            found_tests=true
+            cd "$pkg_dir"
             if ! npm test 2>&1; then
-                report "FAIL" "tests-pass" "npm test failed"
+                report "FAIL" "tests-pass" "npm test failed in $pkg_dir"
+                cd "$PROJECT_DIR"
                 return
             fi
+            cd "$PROJECT_DIR"
         fi
-    elif [ -f "pyproject.toml" ] || [ -f "setup.py" ]; then
+    done < <(find "$PROJECT_DIR" -name "package.json" -not -path "*/node_modules/*" -not -path "*/.git/*" -print0)
+
+    # Check for Python test runners
+    if [ -f "$PROJECT_DIR/pyproject.toml" ] || [ -f "$PROJECT_DIR/setup.py" ]; then
         if command -v pytest &>/dev/null; then
+            found_tests=true
+            cd "$PROJECT_DIR"
             if ! pytest 2>&1; then
                 report "FAIL" "tests-pass" "pytest failed"
                 return
             fi
         fi
     fi
-    report "PASS" "tests-pass" ""
+
+    if [ "$found_tests" = true ]; then
+        report "PASS" "tests-pass" ""
+    else
+        report "PASS" "tests-pass" ""  # No test runners found, not a failure
+    fi
 }
 
 # Check 3: Lint check
 check_lint() {
-    cd "$PROJECT_DIR"
-
-    if [ -f "package.json" ]; then
-        if grep -q '"lint"' package.json 2>/dev/null; then
+    while IFS= read -r -d '' pkg; do
+        local pkg_dir
+        pkg_dir="$(dirname "$pkg")"
+        if grep -q '"lint"' "$pkg" 2>/dev/null; then
+            cd "$pkg_dir"
             if ! npm run lint 2>&1; then
-                report "FAIL" "lint" "npm run lint failed"
+                report "FAIL" "lint" "npm run lint failed in $pkg_dir"
+                cd "$PROJECT_DIR"
                 return
             fi
+            cd "$PROJECT_DIR"
         fi
-    fi
+    done < <(find "$PROJECT_DIR" -name "package.json" -not -path "*/node_modules/*" -not -path "*/.git/*" -print0)
+
     report "PASS" "lint" ""
 }
 
